@@ -1,0 +1,99 @@
+package com.autodto.generator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.autodto.annotation.DtoType;
+import com.autodto.config.AutoDtoConfig;
+import com.autodto.config.DtoOutputResolver;
+import com.autodto.model.DtoDefinition;
+import com.autodto.model.FieldDefinition;
+
+class DtoFileWriterTest {
+
+	@TempDir
+	Path tempDir;
+
+	@Test
+	void writesDtoToResolvedLocationUsingDefaultMapping() throws Exception {
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
+		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.POJO,
+				List.of(new FieldDefinition("id", "Long")));
+
+		Path written = writer.write(definition);
+
+		Path expectedPath = tempDir.resolve("src/main/java/com/dto/AbcDTO.java");
+		assertEquals(expectedPath, written);
+		assertTrue(Files.exists(expectedPath));
+
+		String content = Files.readString(expectedPath);
+		String expected = """
+				package com.dto;
+
+				public class AbcDTO {
+
+					private Long id;
+
+					public AbcDTO() {
+					}
+
+					public AbcDTO(Long id) {
+						this.id = id;
+					}
+
+					public Long getId() {
+						return id;
+					}
+
+					public void setId(Long id) {
+						this.id = id;
+					}
+				}
+				""";
+		assertEquals(expected, content);
+	}
+
+	@Test
+	void usesConfiguredOutputDirectory() throws Exception {
+		AutoDtoConfig config = new AutoDtoConfig("generated/java", "entity", "dto");
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, config));
+		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.RECORD,
+				List.of(new FieldDefinition("id", "Long")));
+
+		Path written = writer.write(definition);
+
+		Path expectedPath = tempDir.resolve("generated/java/com/dto/AbcDTO.java");
+		assertEquals(expectedPath, written);
+		assertEquals("""
+				package com.dto;
+
+				public record AbcDTO(Long id) {
+				}
+				""", Files.readString(expectedPath));
+	}
+
+	@Test
+	void overwritesExistingFileWhenContentChanges() throws Exception {
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
+		Path output = tempDir.resolve("src/main/java/com/dto/AbcDTO.java");
+		Files.createDirectories(output.getParent());
+		Files.writeString(output, "old content");
+
+		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.RECORD, List.of());
+		writer.write(definition);
+
+		assertEquals("""
+				package com.dto;
+
+				public record AbcDTO() {
+				}
+				""", Files.readString(output));
+	}
+}
