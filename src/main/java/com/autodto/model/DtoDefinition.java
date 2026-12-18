@@ -1,0 +1,27 @@
+package com.autodto.model;
+
+import java.util.List;
+import java.util.Objects;
+
+import com.autodto.annotation.DtoType;
+
+/**
+ * Describes a DTO to generate.
+ */
+public record DtoDefinition(String packageName, String sourceClassName, DtoType type, List<FieldDefinition> fields) {
+
+	public DtoDefinition {
+		Objects.requireNonNull(packageName, "packageName must not be null");
+		Objects.requireNonNull(sourceClassName, "sourceClassName must not be null");
+		Objects.requireNonNull(type, "type must not be null");
+		Objects.requireNonNull(fields, "fields must not be null");
+		if (sourceClassName.isBlank()) {
+			throw new IllegalArgumentException("sourceClassName must not be blank");
+		}
+		fields = List.copyOf(fields);
+	}
+
+	public String dtoClassName() {
+		return sourceClassName + "DTO";
+	}
+}
