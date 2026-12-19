@@ -22,29 +22,27 @@ class DtoFileWriterTest {
 	Path tempDir;
 
 	@Test
-	void writesDtoToResolvedLocationUsingDefaultMapping() throws Exception {
+	void writesDtoToModelToDtoLocationByDefault() throws Exception {
 		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
-		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.POJO,
+		DtoDefinition definition = new DtoDefinition("com.foo.model", "Abac", DtoType.POJO,
 				List.of(new FieldDefinition("id", "Long")));
 
 		Path written = writer.write(definition);
 
-		Path expectedPath = tempDir.resolve("src/main/java/com/dto/AbcDTO.java");
+		Path expectedPath = tempDir.resolve("src/main/java/com/foo/dto/AbacDTO.java");
 		assertEquals(expectedPath, written);
 		assertTrue(Files.exists(expectedPath));
+		assertEquals("""
+				package com.foo.dto;
 
-		String content = Files.readString(expectedPath);
-		String expected = """
-				package com.dto;
-
-				public class AbcDTO {
+				public class AbacDTO {
 
 					private Long id;
 
-					public AbcDTO() {
+					public AbacDTO() {
 					}
 
-					public AbcDTO(Long id) {
+					public AbacDTO(Long id) {
 						this.id = id;
 					}
 
@@ -56,23 +54,21 @@ class DtoFileWriterTest {
 						this.id = id;
 					}
 				}
-				""";
-		assertEquals(expected, content);
+				""", Files.readString(expectedPath));
 	}
 
 	@Test
-	void usesConfiguredOutputDirectory() throws Exception {
-		AutoDtoConfig config = new AutoDtoConfig("generated/java", "entity", "dto");
-		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, config));
-		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.RECORD,
+	void writesDtoBesideSourceWhenSourceHasNoModelSegment() throws Exception {
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
+		DtoDefinition definition = new DtoDefinition("com.foo", "Abc", DtoType.RECORD,
 				List.of(new FieldDefinition("id", "Long")));
 
 		Path written = writer.write(definition);
 
-		Path expectedPath = tempDir.resolve("generated/java/com/dto/AbcDTO.java");
+		Path expectedPath = tempDir.resolve("src/main/java/com/foo/dto/AbcDTO.java");
 		assertEquals(expectedPath, written);
 		assertEquals("""
-				package com.dto;
+				package com.foo.dto;
 
 				public record AbcDTO(Long id) {
 				}
@@ -80,19 +76,55 @@ class DtoFileWriterTest {
 	}
 
 	@Test
+	void usesConfiguredTargetPackage() throws Exception {
+		AutoDtoConfig config = new AutoDtoConfig("com.custom.dto");
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, config));
+		DtoDefinition definition = new DtoDefinition("com.foo.model", "Abac", DtoType.RECORD,
+				List.of(new FieldDefinition("id", "Long")));
+
+		Path written = writer.write(definition);
+
+		Path expectedPath = tempDir.resolve("src/main/java/com/custom/dto/AbacDTO.java");
+		assertEquals(expectedPath, written);
+		assertEquals("""
+				package com.custom.dto;
+
+				public record AbacDTO(Long id) {
+				}
+				""", Files.readString(expectedPath));
+	}
+
+	@Test
+	void usesCustomDtoName() throws Exception {
+		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
+		DtoDefinition definition = new DtoDefinition("com.foo.model", "Abac", DtoType.RECORD, List.of(), "AbacCustom");
+
+		Path written = writer.write(definition);
+
+		Path expectedPath = tempDir.resolve("src/main/java/com/foo/dto/AbacCustom.java");
+		assertEquals(expectedPath, written);
+		assertEquals("""
+				package com.foo.dto;
+
+				public record AbacCustom() {
+				}
+				""", Files.readString(expectedPath));
+	}
+
+	@Test
 	void overwritesExistingFileWhenContentChanges() throws Exception {
 		DtoFileWriter writer = new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(tempDir, AutoDtoConfig.defaults()));
-		Path output = tempDir.resolve("src/main/java/com/dto/AbcDTO.java");
+		Path output = tempDir.resolve("src/main/java/com/foo/dto/AbacDTO.java");
 		Files.createDirectories(output.getParent());
 		Files.writeString(output, "old content");
 
-		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.RECORD, List.of());
+		DtoDefinition definition = new DtoDefinition("com.foo.model", "Abac", DtoType.RECORD, List.of());
 		writer.write(definition);
 
 		assertEquals("""
-				package com.dto;
+				package com.foo.dto;
 
-				public record AbcDTO() {
+				public record AbacDTO() {
 				}
 				""", Files.readString(output));
 	}

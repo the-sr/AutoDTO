@@ -35,7 +35,7 @@ public class DtoFileWriter {
 
 		DtoOutput output = resolver.resolve(definition);
 		DtoDefinition resolvedDefinition = new DtoDefinition(output.targetPackageName(), definition.sourceClassName(),
-				definition.type(), definition.fields());
+				definition.type(), definition.fields(), definition.dtoClassName());
 		String source = generator.generate(resolvedDefinition);
 
 		Path outputFile = output.outputFile();

@@ -1,6 +1,8 @@
 package com.autodto.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,41 +16,38 @@ class AutoDtoConfigTest {
 	Path tempDir;
 
 	@Test
-	void loadsDefaultsWhenPropertiesFileIsMissing() {
+	void defaultsWhenNoPropertiesFileExists() {
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
-		assertEquals("src/main/java", config.outputDirectory());
-		assertEquals("entity", config.sourcePackageSegment());
-		assertEquals("dto", config.targetPackageSegment());
+		assertEquals("", config.targetPackage());
+		assertFalse(config.hasTargetPackage());
 	}
 
 	@Test
-	void loadsValuesFromPropertiesFile() throws Exception {
-		Files.writeString(tempDir.resolve("autodto.properties"), """
-				autodto.output.dir=generated/src/main/java
-				autodto.source.package.segment=model
-				autodto.target.package.segment=transport
-				""");
+	void readsAutodtoPackageFromAutodtoProperties() throws Exception {
+		Files.writeString(tempDir.resolve("autodto.properties"), "autodto.package = com.example.custom.dto\n");
 
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
-		assertEquals("generated/src/main/java", config.outputDirectory());
-		assertEquals("model", config.sourcePackageSegment());
-		assertEquals("transport", config.targetPackageSegment());
+		assertEquals("com.example.custom.dto", config.targetPackage());
+		assertTrue(config.hasTargetPackage());
 	}
 
 	@Test
-	void fallsBackToDefaultsForBlankValues() throws Exception {
-		Files.writeString(tempDir.resolve("autodto.properties"), """
-				autodto.output.dir=
-				autodto.source.package.segment=   
-				autodto.target.package.segment=dto
-				""");
+	void readsAutodtoPackageFromApplicationProperties() throws Exception {
+		Files.writeString(tempDir.resolve("application.properties"), "autodto.package=com.app.dto\n");
 
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
-		assertEquals("src/main/java", config.outputDirectory());
-		assertEquals("entity", config.sourcePackageSegment());
-		assertEquals("dto", config.targetPackageSegment());
+		assertEquals("com.app.dto", config.targetPackage());
+	}
+
+	@Test
+	void blankValueFallsBackToDerivedPackage() throws Exception {
+		Files.writeString(tempDir.resolve("autodto.properties"), "autodto.package=\n");
+
+		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
+
+		assertFalse(config.hasTargetPackage());
 	}
 }

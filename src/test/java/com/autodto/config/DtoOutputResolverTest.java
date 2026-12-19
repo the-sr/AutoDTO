@@ -12,55 +12,76 @@ import com.autodto.model.DtoDefinition;
 class DtoOutputResolverTest {
 
 	@Test
-	void mapsEntityPackageToDtoPackageByDefault() {
+	void replacesModelSegmentWithDto() {
 		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
 
-		DtoOutput output = resolver.resolve("com.entity", "Abc");
+		DtoOutput output = resolver.resolve("com.foo.model", "Abac");
 
-		assertEquals("com.dto", output.targetPackageName());
-		assertEquals("AbcDTO", output.dtoClassName());
-		assertEquals(Path.of("/project/src/main/java/com/dto/AbcDTO.java").normalize(), output.outputFile());
+		assertEquals("com.foo.dto", output.targetPackageName());
+		assertEquals("AbacDTO", output.dtoClassName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacDTO.java").normalize(), output.outputFile());
 	}
 
 	@Test
-	void replacesOnlyConfiguredSourceSegmentInNestedPackage() {
+	void replacesNestedModelSegment() {
 		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
 
-		DtoOutput output = resolver.resolve("com.myapp.entity.user", "User");
+		DtoOutput output = resolver.resolve("com.foo.model.user", "Abac");
 
-		assertEquals("com.myapp.dto.user", output.targetPackageName());
-		assertEquals(Path.of("/project/src/main/java/com/myapp/dto/user/UserDTO.java").normalize(), output.outputFile());
+		assertEquals("com.foo.dto.user", output.targetPackageName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/user/AbacDTO.java").normalize(), output.outputFile());
 	}
 
 	@Test
-	void appendsTargetSegmentWhenSourceSegmentIsMissing() {
+	void appendsDtoWhenNoModelSegmentExists() {
 		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
 
-		DtoOutput output = resolver.resolve("com.myapp.user", "User");
+		DtoOutput output = resolver.resolve("com.foo", "Abc");
 
-		assertEquals("com.myapp.user.dto", output.targetPackageName());
+		assertEquals("com.foo.dto", output.targetPackageName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbcDTO.java").normalize(), output.outputFile());
 	}
 
 	@Test
-	void usesConfiguredOutputDirectoryAndSegments() {
-		AutoDtoConfig config = new AutoDtoConfig("generated/src/java", "model", "transport");
-		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), config);
+	void handlesDefaultPackage() {
+		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
 
-		DtoOutput output = resolver.resolve("com.app.model", "Invoice");
+		DtoOutput output = resolver.resolve("", "Abc");
 
-		assertEquals("com.app.transport", output.targetPackageName());
-		assertEquals(Path.of("/project/generated/src/java/com/app/transport/InvoiceDTO.java").normalize(),
-				output.outputFile());
+		assertEquals("dto", output.targetPackageName());
+		assertEquals(Path.of("/project/src/main/java/dto/AbcDTO.java").normalize(), output.outputFile());
+	}
+
+	@Test
+	void configuredPackageOverridesDerivedPackage() {
+		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), new AutoDtoConfig("com.custom.dto"));
+
+		DtoOutput output = resolver.resolve("com.foo.model", "Abac");
+
+		assertEquals("com.custom.dto", output.targetPackageName());
+		assertEquals(Path.of("/project/src/main/java/com/custom/dto/AbacDTO.java").normalize(), output.outputFile());
+	}
+
+	@Test
+	void usesCustomDtoName() {
+		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
+
+		DtoOutput output = resolver.resolve("com.foo.model", "Abac", "AbacCustomDTO");
+
+		assertEquals("AbacCustomDTO", output.dtoClassName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacCustomDTO.java").normalize(), output.outputFile());
 	}
 
 	@Test
 	void resolvesFromDtoDefinition() {
 		DtoOutputResolver resolver = new DtoOutputResolver(Path.of("/project"), AutoDtoConfig.defaults());
-		DtoDefinition definition = new DtoDefinition("com.entity", "Abc", DtoType.POJO, java.util.List.of());
+		DtoDefinition definition = new DtoDefinition("com.foo.model", "Abac", DtoType.POJO, java.util.List.of(),
+				"AbacCustomDTO");
 
 		DtoOutput output = resolver.resolve(definition);
 
-		assertEquals("com.dto", output.targetPackageName());
-		assertEquals(Path.of("/project/src/main/java/com/dto/AbcDTO.java").normalize(), output.outputFile());
+		assertEquals("com.foo.dto", output.targetPackageName());
+		assertEquals("AbacCustomDTO", output.dtoClassName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacCustomDTO.java").normalize(), output.outputFile());
 	}
 }
