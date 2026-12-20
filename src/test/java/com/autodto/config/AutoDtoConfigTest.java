@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +17,7 @@ class AutoDtoConfigTest {
 	Path tempDir;
 
 	@Test
-	void defaultsWhenNoPropertiesFileExists() {
+	void defaultsWhenNoConfigExists() {
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
 		assertEquals("", config.targetPackage());
@@ -24,18 +25,24 @@ class AutoDtoConfigTest {
 	}
 
 	@Test
-	void readsAutodtoPackageFromAutodtoProperties() throws Exception {
-		Files.writeString(tempDir.resolve("autodto.properties"), "autodto.package = com.example.custom.dto\n");
+	void readsPackageFromApplicationProperties() throws Exception {
+		Files.writeString(tempDir.resolve("application.properties"), "autodto.package=com.app.dto\n");
 
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
-		assertEquals("com.example.custom.dto", config.targetPackage());
+		assertEquals("com.app.dto", config.targetPackage());
 		assertTrue(config.hasTargetPackage());
 	}
 
 	@Test
-	void readsAutodtoPackageFromApplicationProperties() throws Exception {
-		Files.writeString(tempDir.resolve("application.properties"), "autodto.package=com.app.dto\n");
+	void readsPackageFromApplicationYaml() throws Exception {
+		Files.writeString(tempDir.resolve("application.yml"), """
+				spring:
+				  application:
+				    name: demo
+				autodto:
+				  package: com.app.dto
+				""");
 
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
@@ -43,11 +50,27 @@ class AutoDtoConfigTest {
 	}
 
 	@Test
-	void blankValueFallsBackToDerivedPackage() throws Exception {
-		Files.writeString(tempDir.resolve("autodto.properties"), "autodto.package=\n");
+	void readsFlatPackageFromApplicationYaml() throws Exception {
+		Files.writeString(tempDir.resolve("application.yaml"), "autodto.package: com.flat.dto\n");
+
+		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
+
+		assertEquals("com.flat.dto", config.targetPackage());
+	}
+
+	@Test
+	void blankValueFallsBackToDefault() throws Exception {
+		Files.writeString(tempDir.resolve("application.properties"), "autodto.package=\n");
 
 		AutoDtoConfig config = AutoDtoConfig.load(tempDir);
 
 		assertFalse(config.hasTargetPackage());
+	}
+
+	@Test
+	void parsesQuotedYamlValue() {
+		String value = AutoDtoConfig.readFromYamlLines(List.of("autodto:", "  package: \"com.quoted.dto\""));
+
+		assertEquals("com.quoted.dto", value);
 	}
 }

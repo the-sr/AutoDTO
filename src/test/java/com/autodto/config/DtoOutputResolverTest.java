@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 import com.autodto.annotation.DtoType;
-import com.autodto.model.DtoDefinition;
+import com.autodto.definition.DtoDefinition;
 
 class DtoOutputResolverTest {
 

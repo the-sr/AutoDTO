@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import com.autodto.model.DtoDefinition;
+import com.autodto.definition.DtoDefinition;
 
 /**
  * Resolves the package and file path for a generated DTO.

@@ -9,7 +9,7 @@ import java.util.Objects;
 import com.autodto.config.AutoDtoConfig;
 import com.autodto.config.DtoOutput;
 import com.autodto.config.DtoOutputResolver;
-import com.autodto.model.DtoDefinition;
+import com.autodto.definition.DtoDefinition;
 
 /**
  * Writes generated DTO source files to the configured project location.

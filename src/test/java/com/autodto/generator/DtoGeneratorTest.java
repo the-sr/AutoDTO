@@ -7,8 +7,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.autodto.annotation.DtoType;
-import com.autodto.model.DtoDefinition;
-import com.autodto.model.FieldDefinition;
+import com.autodto.definition.DtoDefinition;
+import com.autodto.definition.FieldDefinition;
 
 class DtoGeneratorTest {
 

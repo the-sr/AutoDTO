@@ -1,4 +1,4 @@
-package com.autodto.model;
+package com.autodto.definition;
 
 import java.util.Objects;
 

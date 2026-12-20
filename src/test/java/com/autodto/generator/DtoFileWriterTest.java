@@ -13,8 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 import com.autodto.annotation.DtoType;
 import com.autodto.config.AutoDtoConfig;
 import com.autodto.config.DtoOutputResolver;
-import com.autodto.model.DtoDefinition;
-import com.autodto.model.FieldDefinition;
+import com.autodto.definition.DtoDefinition;
+import com.autodto.definition.FieldDefinition;
 
 class DtoFileWriterTest {
 
