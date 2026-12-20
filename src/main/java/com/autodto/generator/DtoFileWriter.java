@@ -12,7 +12,7 @@ import com.autodto.config.DtoOutputResolver;
 import com.autodto.definition.DtoDefinition;
 
 /**
- * Writes generated DTO source files to the configured project location.
+ * Writes generated DTO source files next to the source structure.
  */
 public class DtoFileWriter {
 
@@ -24,16 +24,21 @@ public class DtoFileWriter {
 		this.resolver = Objects.requireNonNull(resolver, "resolver must not be null");
 	}
 
-	public static DtoFileWriter forProject(Path projectRoot) {
-		Objects.requireNonNull(projectRoot, "projectRoot must not be null");
-		AutoDtoConfig config = AutoDtoConfig.load(projectRoot);
-		return new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(projectRoot, config));
+	public static DtoFileWriter withConfig(AutoDtoConfig config) {
+		Objects.requireNonNull(config, "config must not be null");
+		return new DtoFileWriter(new DtoGenerator(), new DtoOutputResolver(config));
 	}
 
-	public Path write(DtoDefinition definition) throws IOException {
+	public static DtoFileWriter forProject(Path projectRoot) {
+		Objects.requireNonNull(projectRoot, "projectRoot must not be null");
+		return withConfig(AutoDtoConfig.load(projectRoot));
+	}
+
+	public Path write(Path sourceFile, DtoDefinition definition) throws IOException {
+		Objects.requireNonNull(sourceFile, "sourceFile must not be null");
 		Objects.requireNonNull(definition, "definition must not be null");
 
-		DtoOutput output = resolver.resolve(definition);
+		DtoOutput output = resolver.resolve(sourceFile, definition);
 		DtoDefinition resolvedDefinition = new DtoDefinition(output.targetPackageName(), definition.sourceClassName(),
 				definition.type(), definition.fields(), definition.dtoClassName());
 		String source = generator.generate(resolvedDefinition);
