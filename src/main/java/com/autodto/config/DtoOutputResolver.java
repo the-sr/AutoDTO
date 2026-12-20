@@ -4,26 +4,26 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 import com.autodto.definition.DtoDefinition;
 
 /**
- * Resolves the package and file path for a generated DTO based on the source file location.
+ * Resolves where a generated DTO should be written.
  *
- * <p>Default rules:
+ * <p>Default rule (simple): take the source file's directory, move one step back,
+ * create/use a {@code dto} directory there, and store the DTO in it.
  * <ul>
- *   <li>{@code .../model/Abac.java} → {@code .../dto/AbacDTO.java}</li>
- *   <li>{@code .../Abc.java} → {@code .../dto/AbcDTO.java}</li>
+ *   <li>{@code .../model/Abac.java} (package com.foo.model) → {@code .../dto/AbacDTO.java} (com.foo.dto)</li>
+ *   <li>{@code .../com/entity/Abc.java} (package com.entity) → {@code .../com/dto/AbcDTO.java} (com.dto)</li>
+ *   <li>{@code .../abc.java} (default package) → {@code .../dto/abcDTO.java} (dto)</li>
  * </ul>
- * A configured {@code autodto.package} overrides the target package, while the output is
- * still written under the inferred source root of the source file.
+ *
+ * <p>If {@code autodto.package} is configured in the consumer project's config, that package is used instead.
  */
 public class DtoOutputResolver {
 
 	private static final String DTO_SEGMENT = "dto";
-	private static final List<String> SOURCE_SEGMENTS = List.of("model", "entity", "domain");
 
 	private final AutoDtoConfig config;
 
@@ -40,23 +40,38 @@ public class DtoOutputResolver {
 		}
 
 		Path normalizedSource = sourceFile.toAbsolutePath().normalize();
-		Path parent = normalizedSource.getParent() == null ? normalizedSource : normalizedSource.getParent();
-		List<String> sourceSegments = splitPackage(sourcePackageName);
-		boolean packageHasSourceSegment = hasSourceSegment(sourceSegments);
-
-		String targetPackage = resolveTargetPackage(sourceSegments);
-		Path sourceRoot = inferSourceRoot(normalizedSource, sourcePackageName);
-
-		// Handle loose/default-package files placed inside a source-named folder like ".../model/Abc.java".
-		if (!config.hasTargetPackage() && !packageHasSourceSegment && isSourceSegmentName(parent.getFileName())) {
-			sourceRoot = parent.getParent() == null ? parent : parent.getParent();
-			targetPackage = DTO_SEGMENT;
+		Path sourceDir = normalizedSource.getParent();
+		if (sourceDir == null) {
+			sourceDir = normalizedSource;
 		}
 
 		String className = (dtoName == null || dtoName.isBlank()) ? sourceClassName + "DTO" : dtoName.trim();
-		Path packageDirectory = targetPackage.isEmpty() ? sourceRoot
-				: sourceRoot.resolve(targetPackage.replace('.', '/')).normalize();
-		Path outputFile = packageDirectory.resolve(className + ".java").normalize();
+		String targetPackage;
+		Path outputFile;
+
+		if (config.hasTargetPackage()) {
+			targetPackage = config.targetPackage();
+			Path sourceRoot = inferSourceRoot(normalizedSource, sourcePackageName);
+			Path packageDirectory = targetPackage.isEmpty() ? sourceRoot
+					: sourceRoot.resolve(targetPackage.replace('.', '/')).normalize();
+			outputFile = packageDirectory.resolve(className + ".java").normalize();
+		} else {
+			List<String> sourceSegments = splitPackage(sourcePackageName);
+			if (sourceSegments.isEmpty()) {
+				// Default package: create dto folder next to the source file.
+				targetPackage = DTO_SEGMENT;
+				outputFile = sourceDir.resolve(DTO_SEGMENT).resolve(className + ".java").normalize();
+			} else {
+				// Packaged source: move one step back from the source file's folder and create dto there.
+				List<String> parentSegments = new ArrayList<>(sourceSegments.subList(0, sourceSegments.size() - 1));
+				targetPackage = parentSegments.isEmpty() ? DTO_SEGMENT : String.join(".", parentSegments) + "." + DTO_SEGMENT;
+				Path parentDir = sourceDir.getParent();
+				if (parentDir == null) {
+					parentDir = sourceDir;
+				}
+				outputFile = parentDir.resolve(DTO_SEGMENT).resolve(className + ".java").normalize();
+			}
+		}
 
 		return new DtoOutput(targetPackage, className, outputFile);
 	}
@@ -71,25 +86,15 @@ public class DtoOutputResolver {
 	}
 
 	public String resolveTargetPackage(String sourcePackageName) {
-		return resolveTargetPackage(splitPackage(sourcePackageName));
-	}
-
-	private String resolveTargetPackage(List<String> segments) {
 		if (config.hasTargetPackage()) {
 			return config.targetPackage();
 		}
-
-		for (int i = segments.size() - 1; i >= 0; i--) {
-			if (isSourceSegmentName(segments.get(i))) {
-				List<String> target = new ArrayList<>(segments);
-				target.set(i, DTO_SEGMENT);
-				return String.join(".", target);
-			}
+		List<String> sourceSegments = splitPackage(sourcePackageName);
+		if (sourceSegments.isEmpty()) {
+			return DTO_SEGMENT;
 		}
-
-		List<String> target = new ArrayList<>(segments);
-		target.add(DTO_SEGMENT);
-		return String.join(".", target);
+		List<String> parentSegments = new ArrayList<>(sourceSegments.subList(0, sourceSegments.size() - 1));
+		return parentSegments.isEmpty() ? DTO_SEGMENT : String.join(".", parentSegments) + "." + DTO_SEGMENT;
 	}
 
 	static Path inferSourceRoot(Path sourceFile, String sourcePackageName) {
@@ -115,23 +120,6 @@ public class DtoOutputResolver {
 			}
 		}
 		return root;
-	}
-
-	private static boolean hasSourceSegment(List<String> segments) {
-		for (String segment : segments) {
-			if (isSourceSegmentName(segment)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean isSourceSegmentName(String value) {
-		return value != null && SOURCE_SEGMENTS.contains(value.toLowerCase(Locale.ROOT));
-	}
-
-	private static boolean isSourceSegmentName(Path name) {
-		return name != null && isSourceSegmentName(name.toString());
 	}
 
 	private static List<String> splitPackage(String packageName) {

@@ -12,7 +12,7 @@ import com.autodto.definition.DtoDefinition;
 class DtoOutputResolverTest {
 
 	@Test
-	void replacesModelFolderWithDtoFolder() {
+	void movesOneStepBackAndCreatesDtoFolder() {
 		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
 		Path source = Path.of("/project/src/main/java/com/foo/model/Abac.java");
 
@@ -24,7 +24,18 @@ class DtoOutputResolverTest {
 	}
 
 	@Test
-	void putsDtoInSiblingDtoFolderWhenNoModelSegment() {
+	void handlesEntityPackageExample() {
+		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
+		Path source = Path.of("/project/src/main/java/com/entity/Abc.java");
+
+		DtoOutput output = resolver.resolve(source, "com.entity", "Abc");
+
+		assertEquals("com.dto", output.targetPackageName());
+		assertEquals(Path.of("/project/src/main/java/com/dto/AbcDTO.java").normalize(), output.outputFile());
+	}
+
+	@Test
+	void putsDtoInSiblingDtoFolderForLooseFile() {
 		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
 		Path source = Path.of("/project/some-folder/Abc.java");
 
@@ -32,18 +43,6 @@ class DtoOutputResolverTest {
 
 		assertEquals("dto", output.targetPackageName());
 		assertEquals(Path.of("/project/some-folder/dto/AbcDTO.java").normalize(), output.outputFile());
-	}
-
-	@Test
-	void keepsMavenLayoutAndReplacesModelSegment() {
-		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
-		Path source = Path.of("/project/src/main/java/com/foo/model/Abac.java");
-
-		DtoOutput output = resolver.resolve(source, "com.foo.model", "Abac", "AbacCustomDTO");
-
-		assertEquals("com.foo.dto", output.targetPackageName());
-		assertEquals("AbacCustomDTO", output.dtoClassName());
-		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacCustomDTO.java").normalize(), output.outputFile());
 	}
 
 	@Test
@@ -58,6 +57,18 @@ class DtoOutputResolverTest {
 	}
 
 	@Test
+	void usesCustomDtoName() {
+		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
+		Path source = Path.of("/project/src/main/java/com/foo/model/Abac.java");
+
+		DtoOutput output = resolver.resolve(source, "com.foo.model", "Abac", "AbacCustomDTO");
+
+		assertEquals("com.foo.dto", output.targetPackageName());
+		assertEquals("AbacCustomDTO", output.dtoClassName());
+		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacCustomDTO.java").normalize(), output.outputFile());
+	}
+
+	@Test
 	void resolvesFromDtoDefinition() {
 		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
 		Path source = Path.of("/project/src/main/java/com/foo/model/Abac.java");
@@ -69,16 +80,5 @@ class DtoOutputResolverTest {
 		assertEquals("com.foo.dto", output.targetPackageName());
 		assertEquals("AbacCustomDTO", output.dtoClassName());
 		assertEquals(Path.of("/project/src/main/java/com/foo/dto/AbacCustomDTO.java").normalize(), output.outputFile());
-	}
-
-	@Test
-	void handlesLooseFolderNextToJarScenario() {
-		DtoOutputResolver resolver = new DtoOutputResolver(AutoDtoConfig.defaults());
-		Path source = Path.of("/tmp/demo/abc.java");
-
-		DtoOutput output = resolver.resolve(source, "", "abc");
-
-		assertEquals("dto", output.targetPackageName());
-		assertEquals(Path.of("/tmp/demo/dto/abcDTO.java").normalize(), output.outputFile());
 	}
 }
