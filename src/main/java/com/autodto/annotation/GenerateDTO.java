@@ -23,4 +23,10 @@ public @interface GenerateDTO {
 	 * The shape of DTO to generate.
 	 */
 	DtoType type() default DtoType.POJO;
+
+	/**
+	 * Optional DTO class/file name. Defaults to {@code <SourceClassName>DTO}.
+	 * Useful when a file with the default name already exists.
+	 */
+	String name() default "";
 }

@@ -57,4 +57,12 @@ class GenerateDTOTest {
 	void supportsExpectedDtoTypes() {
 		assertArrayEquals(new DtoType[] { DtoType.POJO, DtoType.RECORD, DtoType.PROJECTION }, DtoType.values());
 	}
+
+	@Test
+	void declaresNameParameterWithEmptyDefault() throws Exception {
+		Method name = GenerateDTO.class.getDeclaredMethod("name");
+
+		assertEquals(String.class, name.getReturnType());
+		assertEquals("", name.getDefaultValue());
+	}
 }
